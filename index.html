@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1a3d2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cut">
+<title>Cut — Weight Tracker</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --bg: #0f1a14;
+    --bg2: #162010;
+    --card: #1e2e22;
+    --card2: #243529;
+    --border: #2e4235;
+    --accent: #4caf78;
+    --accent-dim: #2a6644;
+    --accent-bg: rgba(76,175,120,0.1);
+    --warn: #e07050;
+    --warn-bg: rgba(224,112,80,0.12);
+    --text: #e8f0eb;
+    --text2: #8aab95;
+    --text3: #506a58;
+    --radius: 14px;
+    --nav-h: 64px;
+  }
+
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* NAV */
+  nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    height: var(--nav-h);
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    display: flex;
+    z-index: 100;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .nav-btn {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; border: none; background: none; color: var(--text3); cursor: pointer;
+    font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; font-weight: 600;
+    transition: color .15s;
+  }
+  .nav-btn.active { color: var(--accent); }
+  .nav-btn svg { width: 22px; height: 22px; stroke-width: 1.8; }
+
+  /* SCREENS */
+  .screens {
+    flex: 1;
+    overflow: hidden;
+    padding-bottom: var(--nav-h);
+  }
+  .screen {
+    display: none;
+    height: 100%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 16px;
+    padding-top: calc(env(safe-area-inset-top) + 52px);
+    padding-bottom: 20px;
+  }
+  .screen.active { display: block; }
+
+  /* HEADER */
+  .screen-header {
+    position: fixed; top: 0; left: 0; right: 0;
+    height: calc(env(safe-area-inset-top) + 52px);
+    padding-top: env(safe-area-inset-top);
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: flex-end; padding-bottom: 12px; padding-left: 20px; padding-right: 20px;
+    z-index: 90;
+  }
+  .screen-header h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+  .header-right { margin-left: auto; }
+
+  /* CARDS */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  .card-label {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--text3); margin-bottom: 12px;
+  }
+
+  /* STATS GRID */
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .stat-tile {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px 12px;
+  }
+  .stat-tile .val { font-size: 26px; font-weight: 700; color: var(--accent); letter-spacing: -0.02em; line-height: 1; }
+  .stat-tile .lbl { font-size: 11px; color: var(--text2); margin-top: 4px; }
+
+  /* PROGRESS BAR */
+  .prog-wrap { margin: 12px 0 6px; }
+  .prog-track { height: 8px; background: var(--card2); border-radius: 99px; overflow: hidden; }
+  .prog-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width .5s cubic-bezier(.4,0,.2,1); }
+  .prog-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--text3); margin-top: 5px; }
+
+  /* WEIGH-IN INPUT */
+  .input-group { display: flex; gap: 8px; margin-top: 10px; }
+  .weight-input {
+    flex: 1; background: var(--card2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; font-size: 18px; font-weight: 600; color: var(--text);
+    -webkit-appearance: none; appearance: none; outline: none;
+  }
+  .weight-input::placeholder { color: var(--text3); font-weight: 400; font-size: 15px; }
+  .weight-input:focus { border-color: var(--accent); }
+  .btn-log {
+    background: var(--accent); color: #0f1a14; border: none; border-radius: 10px;
+    padding: 12px 20px; font-size: 15px; font-weight: 700; cursor: pointer;
+    white-space: nowrap; transition: opacity .15s;
+  }
+  .btn-log:active { opacity: 0.8; transform: scale(0.97); }
+
+  /* LOG LIST */
+  .log-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .log-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 12px; background: var(--card2); border-radius: 10px;
+    font-size: 14px;
+  }
+  .log-row .date { color: var(--text2); font-size: 13px; }
+  .log-row .kg { font-weight: 700; font-size: 16px; }
+  .log-row .delta { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; }
+  .delta-down { background: var(--accent-bg); color: var(--accent); }
+  .delta-up { background: var(--warn-bg); color: var(--warn); }
+  .delta-same { background: var(--card2); color: var(--text3); }
+
+  /* CHECKLIST */
+  .date-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 4px; scrollbar-width: none; }
+  .date-strip::-webkit-scrollbar { display: none; }
+  .day-pill {
+    flex-shrink: 0; display: flex; flex-direction: column; align-items: center;
+    padding: 8px 12px; border-radius: 10px; cursor: pointer; border: 1px solid var(--border);
+    background: var(--card); transition: all .15s;
+  }
+  .day-pill.active { background: var(--accent); border-color: var(--accent); }
+  .day-pill .dname { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: var(--text3); text-transform: uppercase; }
+  .day-pill.active .dname { color: #0f1a14; }
+  .day-pill .dnum { font-size: 17px; font-weight: 700; color: var(--text2); margin-top: 1px; }
+  .day-pill.active .dnum { color: #0f1a14; }
+  .day-pill .ddots { display: flex; gap: 2px; margin-top: 4px; }
+  .day-pill .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--border); }
+  .day-pill .dot.done { background: var(--accent); }
+  .day-pill.active .dot { background: rgba(15,26,20,0.3); }
+  .day-pill.active .dot.done { background: #0f1a14; }
+
+  /* CHECK ITEMS */
+  .check-list { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+  .check-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 14px; background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); cursor: pointer; transition: all .15s;
+    -webkit-user-select: none; user-select: none;
+  }
+  .check-item.done { background: var(--accent-bg); border-color: var(--accent-dim); }
+  .check-icon { flex-shrink: 0; width: 24px; height: 24px; }
+  .check-icon svg { width: 24px; height: 24px; }
+  .check-text { flex: 1; }
+  .check-text .main { font-size: 14px; font-weight: 500; color: var(--text); transition: color .15s; }
+  .check-item.done .main { color: var(--accent); }
+  .check-text .sub { font-size: 12px; color: var(--text3); margin-top: 2px; }
+  .check-box {
+    flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%;
+    border: 2px solid var(--border); display: flex; align-items: center; justify-content: center;
+    transition: all .15s;
+  }
+  .check-item.done .check-box { background: var(--accent); border-color: var(--accent); }
+  .check-box svg { width: 13px; height: 13px; stroke: #0f1a14; opacity: 0; transition: opacity .15s; }
+  .check-item.done .check-box svg { opacity: 1; }
+
+  /* SCORE SUMMARY */
+  .score-bar {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+    padding: 12px 14px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  }
+  .score-num { font-size: 24px; font-weight: 700; color: var(--accent); min-width: 44px; }
+  .score-label { flex: 1; font-size: 13px; color: var(--text2); }
+  .score-mini-track { height: 6px; background: var(--card2); border-radius: 99px; overflow: hidden; margin-top: 4px; width: 100%; }
+  .score-mini-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width .3s; }
+
+  /* RULES */
+  .rules-list { display: flex; flex-direction: column; gap: 10px; }
+  .rule-item { display: flex; gap: 12px; padding: 12px 14px; background: var(--card2); border-radius: 10px; }
+  .rule-tag {
+    flex-shrink: 0; font-size: 9px; font-weight: 800; letter-spacing: 0.08em;
+    padding: 3px 7px; border-radius: 5px; height: fit-content; margin-top: 1px;
+    background: var(--accent-bg); color: var(--accent);
+  }
+  .rule-text { font-size: 13px; color: var(--text); line-height: 1.5; }
+
+  /* WIN STATE */
+  .win-card {
+    background: var(--accent-bg); border: 1px solid var(--accent-dim);
+    border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px;
+    display: none;
+  }
+  .win-card.show { display: block; }
+  .win-card .wtitle { font-size: 15px; font-weight: 700; color: var(--accent); }
+  .win-card .wsub { font-size: 12px; color: var(--text2); margin-top: 3px; }
+
+  /* BMI BADGE */
+  .bmi-badge {
+    display: inline-block; padding: 3px 10px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    margin-top: 4px;
+  }
+
+  /* EMPTY */
+  .empty { text-align: center; padding: 24px 0; color: var(--text3); font-size: 13px; }
+
+  /* NOTE */
+  .note { font-size: 12px; color: var(--text3); line-height: 1.6; margin-top: 8px; }
+
+  /* SECTION GAP */
+  .gap { height: 8px; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="screen-header">
+  <h1 id="headerTitle">Progress</h1>
+</div>
+
+<!-- SCREENS -->
+<div class="screens">
+
+  <!-- SCREEN 1: PROGRESS -->
+  <div class="screen active" id="screen-progress">
+
+    <div class="stats-grid">
+      <div class="stat-tile">
+        <div class="val" id="s-current">–</div>
+        <div class="lbl">current kg</div>
+      </div>
+      <div class="stat-tile">
+        <div class="val" id="s-lost">–</div>
+        <div class="lbl">kg lost</div>
+      </div>
+      <div class="stat-tile">
+        <div class="val" id="s-togo">–</div>
+        <div class="lbl">kg to go</div>
+      </div>
+      <div class="stat-tile">
+        <div class="val" id="s-bmi">–</div>
+        <div class="lbl">BMI</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Journey — 100kg to 65kg</div>
+      <div class="prog-wrap">
+        <div class="prog-track"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+        <div class="prog-labels"><span>100 kg</span><span id="progPct">0%</span><span>65 kg</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Log weekly weigh-in</div>
+      <div class="input-group">
+        <input class="weight-input" type="number" id="wInput" step="0.1" inputmode="decimal" placeholder="Enter weight (kg)">
+        <button class="btn-log" id="wBtn">Log</button>
+      </div>
+      <p class="note">Same day every week. Morning, before eating. Don't log daily — water weight is noise.</p>
+      <div class="log-list" id="logList"><div class="empty">No entries yet — log your starting weight</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">The 4 rules</div>
+      <div class="rules-list">
+        <div class="rule-item"><span class="rule-tag">SWAP</span><span class="rule-text">Fried rice → plain steamed rice, fist-sized portion only</span></div>
+        <div class="rule-item"><span class="rule-tag">ADD</span><span class="rule-text">Vegetables at lunch and dinner — every single day</span></div>
+        <div class="rule-item"><span class="rule-tag">MOVE</span><span class="rule-text">15–20 min walk daily — after lunch or after work</span></div>
+        <div class="rule-item"><span class="rule-tag">WEIGH</span><span class="rule-text">Log weight once per week, same time, same day</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: CHECKLIST -->
+  <div class="screen" id="screen-check">
+
+    <div class="date-strip" id="dateStrip"></div>
+
+    <div class="win-card" id="winCard">
+      <div class="wtitle">All done today.</div>
+      <div class="wsub">Same thing tomorrow. That's how 35kg disappears.</div>
+    </div>
+
+    <div class="score-bar">
+      <div>
+        <div class="score-num" id="scoreNum">0/6</div>
+      </div>
+      <div style="flex:1;">
+        <div style="font-size:12px; color:var(--text2);">habits done today</div>
+        <div class="score-mini-track"><div class="score-mini-fill" id="scoreFill" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="check-list" id="checkList"></div>
+  </div>
+
+</div>
+
+<!-- BOTTOM NAV -->
+<nav>
+  <button class="nav-btn active" id="nav-progress" onclick="switchTab('progress')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    Progress
+  </button>
+  <button class="nav-btn" id="nav-check" onclick="switchTab('check')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+    Daily
+  </button>
+</nav>
+
+<script>
+const START = 100, GOAL = 65, HEIGHT = 1.62;
+const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const HABITS = [
+  { id:'b',  icon:'🍚', label:'Plain rice at breakfast',    sub:'No fried rice — swap to steamed' },
+  { id:'lv', icon:'🥦', label:'Veg at lunch',               sub:'Any vegetable on the plate' },
+  { id:'dv', icon:'🥦', label:'Veg at dinner',              sub:'Any vegetable on the plate' },
+  { id:'p',  icon:'✊', label:'Fist-sized rice portions',    sub:'All 3 meals — not plate-sized' },
+  { id:'w',  icon:'🚶', label:'15–20 min walk done',         sub:'After lunch or after office' },
+  { id:'s',  icon:'💧', label:'No snacking or sugary drinks',sub:'Water, black coffee, plain tea OK' },
+];
+
+let weighIns = [], checklists = {}, activeDay = '';
+
+function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch(e){} }
+function load(key, def) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; } catch(e){ return def; } }
+
+function init() {
+  weighIns  = load('wi', []);
+  checklists = load('cl', {});
+  const today = dateKey(0);
+  activeDay = today;
+  renderProgress();
+  renderChecklist();
+}
+
+function dateKey(offset=0) {
+  const d = new Date(); d.setDate(d.getDate() + offset);
+  return d.toISOString().split('T')[0];
+}
+
+function fmtDate(iso) {
+  const d = new Date(iso + 'T00:00:00');
+  return d.toLocaleDateString('en-PH',{month:'short',day:'numeric'});
+}
+
+function currentWeight() { return weighIns.length ? weighIns[weighIns.length-1].weight : START; }
+
+function renderProgress() {
+  const cur = currentWeight();
+  const lost = Math.max(0, START - cur);
+  const togo = Math.max(0, cur - GOAL);
+  const bmi = (cur / (HEIGHT*HEIGHT));
+  const pct = Math.min(100, Math.max(0, (lost/(START-GOAL))*100));
+
+  document.getElementById('s-current').textContent = cur.toFixed(1);
+  document.getElementById('s-lost').textContent = lost.toFixed(1);
+  document.getElementById('s-togo').textContent = togo.toFixed(1);
+  document.getElementById('s-bmi').textContent = bmi.toFixed(1);
+  document.getElementById('progFill').style.width = pct.toFixed(1) + '%';
+  document.getElementById('progPct').textContent = pct.toFixed(0) + '%';
+
+  const list = document.getElementById('logList');
+  if (!weighIns.length) {
+    list.innerHTML = '<div class="empty">No entries yet — log your starting weight</div>'; return;
+  }
+  const rev = [...weighIns].reverse();
+  list.innerHTML = rev.map((e,i) => {
+    const prev = weighIns[weighIns.length - 2 - i];
+    let deltaHtml = '';
+    if (prev !== undefined) {
+      const d = (e.weight - prev.weight);
+      const cls = d < 0 ? 'delta-down' : d > 0 ? 'delta-up' : 'delta-same';
+      const sign = d > 0 ? '+' : '';
+      deltaHtml = `<span class="delta ${cls}">${sign}${d.toFixed(1)}</span>`;
+    }
+    return `<div class="log-row">
+      <div>
+        <div class="date">${fmtDate(e.date)}</div>
+        <div class="kg">${e.weight.toFixed(1)} kg</div>
+      </div>
+      ${deltaHtml}
+    </div>`;
+  }).join('');
+}
+
+document.getElementById('wBtn').onclick = () => {
+  const val = parseFloat(document.getElementById('wInput').value);
+  if (!val || val < 20 || val > 300) return;
+  const today = dateKey(0);
+  const existing = weighIns.findIndex(w => w.date === today);
+  if (existing >= 0) weighIns[existing].weight = val;
+  else weighIns.push({ date: today, weight: val });
+  save('wi', weighIns);
+  document.getElementById('wInput').value = '';
+  renderProgress();
+};
+
+function renderChecklist() {
+  renderDateStrip();
+  renderCheckItems();
+}
+
+function renderDateStrip() {
+  const strip = document.getElementById('dateStrip');
+  const days = [];
+  for (let i = -3; i <= 3; i++) {
+    const k = dateKey(i);
+    const d = new Date(k + 'T00:00:00');
+    const dayState = checklists[k] || {};
+    const done = HABITS.filter(h => dayState[h.id]).length;
+    days.push({ key: k, name: DAYS[d.getDay()], num: d.getDate(), done, total: HABITS.length });
+  }
+  strip.innerHTML = days.map(d => {
+    const dots = HABITS.slice(0,3).map((h,i) => {
+      const filled = (checklists[d.key]||{})[h.id];
+      return `<div class="dot${filled?' done':''}"></div>`;
+    }).join('');
+    return `<div class="day-pill${d.key===activeDay?' active':''}" onclick="selectDay('${d.key}')">
+      <div class="dname">${d.name}</div>
+      <div class="dnum">${d.num}</div>
+      <div class="ddots">${dots}</div>
+    </div>`;
+  }).join('');
+}
+
+function selectDay(key) {
+  activeDay = key;
+  renderChecklist();
+}
+
+function renderCheckItems() {
+  const state = checklists[activeDay] || {};
+  const done = HABITS.filter(h => state[h.id]).length;
+  document.getElementById('scoreNum').textContent = done + '/' + HABITS.length;
+  document.getElementById('scoreFill').style.width = (done/HABITS.length*100) + '%';
+  const win = document.getElementById('winCard');
+  win.classList.toggle('show', done === HABITS.length);
+
+  document.getElementById('checkList').innerHTML = HABITS.map(h => {
+    const checked = !!state[h.id];
+    return `<div class="check-item${checked?' done':''}" onclick="toggleHabit('${h.id}')">
+      <div class="check-icon" style="font-size:22px; line-height:1;">${h.icon}</div>
+      <div class="check-text">
+        <div class="main">${h.label}</div>
+        <div class="sub">${h.sub}</div>
+      </div>
+      <div class="check-box">
+        <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="2 7 5.5 10.5 12 3"/>
+        </svg>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleHabit(id) {
+  if (!checklists[activeDay]) checklists[activeDay] = {};
+  checklists[activeDay][id] = !checklists[activeDay][id];
+  save('cl', checklists);
+  renderChecklist();
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('screen-' + tab).classList.add('active');
+  document.getElementById('nav-' + tab).classList.add('active');
+  const titles = { progress: 'Progress', check: 'Daily habits' };
+  document.getElementById('headerTitle').textContent = titles[tab];
+  if (tab === 'check') renderChecklist();
+}
+
+init();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
